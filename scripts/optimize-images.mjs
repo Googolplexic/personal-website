@@ -150,13 +150,18 @@ async function removeOrphanedWebs(root) {
               if (extname(wf).toLowerCase() !== '.webp') continue;
               const base = basename(wf, '.webp');
               const parentDir = dir; // parent of web/
+              // Source extensions may be uppercase (for example `.JPG`).
+              // Compare extensions case-insensitively so cleanup behaves the
+              // same on Windows and Linux.
               let existsFull = false;
-              for (const ext of IMAGE_EXTS) {
-                const candidate = join(parentDir, `${base}${ext}`);
-                if (existsSync(candidate)) {
-                  existsFull = true;
-                  break;
-                }
+              try {
+                const parentEntries = await readdir(parentDir);
+                existsFull = parentEntries.some((entry) => {
+                  const ext = extname(entry);
+                  return basename(entry, ext) === base && IMAGE_EXTS.has(ext.toLowerCase());
+                });
+              } catch {
+                existsFull = false;
               }
 
               if (!existsFull) {
