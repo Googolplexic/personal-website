@@ -55,6 +55,7 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
     const [markdownFiles, setMarkdownFiles] = useState<{ name: string; type: string }[]>([]);
     const [images, setImages] = useState<ImageFile[]>([]);
     const [uploading, setUploading] = useState(false);
+    const [uploadStatus, setUploadStatus] = useState('');
     const [activeTab, setActiveTab] = useState<'edit' | 'images'>('edit');
     const [renamingImage, setRenamingImage] = useState<string | null>(null);
     const [newImageName, setNewImageName] = useState('');
@@ -218,9 +219,9 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
         if (!files || files.length === 0) return;
 
         setUploading(true);
-        // Otherwise the refreshed list below could bring back an image that's about to be deleted
-        await flushPendingDelete();
         try {
+            // Otherwise the refreshed list below could bring back an image that's about to be deleted
+            await flushPendingDelete();
             // Find the highest existing numbered index across current images
             let maxIndex = 0;
             for (const img of images) {
@@ -255,11 +256,17 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
                     }
                 }
 
+                setUploadStatus(`Uploading ${i + 1} of ${fileArr.length}: staging image`);
                 await uploadAdminImage(file, {
                     type,
                     slug: path,
                     category,
                     fileName: renamedFile,
+                }, (stage, percentage) => {
+                    const detail = stage === 'saving'
+                        ? 'saving to repository'
+                        : `sending${percentage == null ? '' : ` ${Math.round(percentage)}%`}`;
+                    setUploadStatus(`Uploading ${i + 1} of ${fileArr.length}: ${detail}`);
                 });
             }
 
@@ -318,6 +325,7 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
             console.error('Failed to upload images:', error);
         } finally {
             setUploading(false);
+            setUploadStatus('');
             // Reset the input
             event.target.value = '';
         }
@@ -588,7 +596,7 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
                                             Upload
                                         </p>
                                         <label className="admin-link cursor-pointer">
-                                            {uploading ? 'Uploading...' : 'Choose Files'}
+                                            {uploading ? (uploadStatus || 'Uploading...') : 'Choose Files'}
                                             <input
                                                 type="file"
                                                 multiple

@@ -8,6 +8,15 @@ type ImageTarget = {
     fileName: string;
 };
 
+type UploadStage = 'staging' | 'saving';
+type UploadProgress = (stage: UploadStage, percentage?: number) => void;
+
+function errorWithCause(message: string, cause: unknown): Error {
+    const error = new Error(message);
+    Object.defineProperty(error, 'cause', { value: cause });
+    return error;
+}
+
 const IMAGE_TYPES: Record<string, string> = {
     jpg: 'image/jpeg',
     jpeg: 'image/jpeg',
@@ -16,27 +25,49 @@ const IMAGE_TYPES: Record<string, string> = {
 };
 
 /** Upload original bytes directly to private Blob staging, then ask the API to commit them to GitHub. */
-export async function uploadAdminImage(file: File, target: ImageTarget): Promise<void> {
+export async function uploadAdminImage(
+    file: File,
+    target: ImageTarget,
+    onProgress?: UploadProgress,
+): Promise<void> {
     const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
     const contentType = IMAGE_TYPES[extension];
     if (!contentType) {
         throw new Error(`${file.name}: use a JPG, PNG, or WebP image.`);
     }
 
-    const staged = await upload(
-        `admin-staging/${crypto.randomUUID()}.${extension}`,
-        file,
-        {
-            access: 'private',
-            contentType,
-            handleUploadUrl: apiUrl('/upload-image'),
-            multipart: file.size >= 5 * 1024 * 1024,
-        },
-    );
+    onProgress?.('staging', 0);
+    const uploadController = new AbortController();
+    const uploadTimeout = window.setTimeout(() => uploadController.abort(), 120_000);
+    let staged;
+    try {
+        staged = await upload(
+            `admin-staging/${crypto.randomUUID()}.${extension}`,
+            file,
+            {
+                access: 'private',
+                contentType,
+                handleUploadUrl: apiUrl('/upload-image'),
+                multipart: file.size >= 5 * 1024 * 1024,
+                abortSignal: uploadController.signal,
+                onUploadProgress: ({ percentage }) => onProgress?.('staging', percentage),
+            },
+        );
+    } catch (error) {
+        if (uploadController.signal.aborted) {
+            throw errorWithCause(`${file.name} upload timed out after 2 minutes. Check your connection and retry.`, error);
+        }
+        throw errorWithCause(`${file.name} could not be staged: ${error instanceof Error ? error.message : 'upload failed'}`, error);
+    } finally {
+        window.clearTimeout(uploadTimeout);
+    }
 
+    onProgress?.('saving');
     const idempotencyKey = newIdempotencyKey();
     for (let attempt = 0; attempt < 3; attempt++) {
         let response: Response;
+        const commitController = new AbortController();
+        const commitTimeout = window.setTimeout(() => commitController.abort(), 65_000);
         try {
             response = await fetch(apiUrl('/upload-image'), {
                 method: 'POST',
@@ -46,13 +77,19 @@ export async function uploadAdminImage(file: File, target: ImageTarget): Promise
                 },
                 credentials: 'include',
                 body: JSON.stringify({ ...target, blobPath: staged.pathname }),
+                signal: commitController.signal,
             });
-        } catch {
+        } catch (error) {
+            if (commitController.signal.aborted) {
+                throw errorWithCause(`${file.name} repository save timed out. Retry this image.`, error);
+            }
             if (attempt === 2) {
-                throw new Error(`${file.name} could not reach the repository service. Retry this image.`);
+                throw errorWithCause(`${file.name} could not reach the repository service. Retry this image.`, error);
             }
             await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
             continue;
+        } finally {
+            window.clearTimeout(commitTimeout);
         }
 
         if (response.ok) return;
