@@ -1,5 +1,6 @@
 // Vercel serverless function to manage images via GitHub API
-import { getImageFromGitHub, uploadImageToGitHub, deleteFileFromGitHub, getFileFromGitHub, isOptimizableImage, getWebpPath, optimizeImageBuffer, resolveContentDir, resolveImageFile, imageUploadPath, deleteLargerWebCopies, MAX_IMAGE_BYTES } from './github-utils.js';
+import { Readable } from 'node:stream';
+import { getImageStreamFromGitHub, uploadImageToGitHub, deleteFileFromGitHub, getFileFromGitHub, isOptimizableImage, getWebpPath, optimizeImageBuffer, resolveContentDir, resolveImageFile, imageUploadPath, deleteLargerWebCopies, MAX_IMAGE_BYTES } from './github-utils.js';
 import { requireAdmin } from './auth-utils.js';
 import { withIdempotency } from './idempotency-utils.js';
 
@@ -28,18 +29,21 @@ export default withIdempotency(async function handler(req, res) {
             if (!fullPath) {
                 return res.status(400).json({ error: 'Invalid file name' });
             }
-            const fileData = await getImageFromGitHub(fullPath);
+            const fileData = await getImageStreamFromGitHub(fullPath);
 
             if (!fileData) {
                 return res.status(404).json({ error: 'Image not found' });
             }
 
-            // Return the base64 content directly
-            return res.status(200).json({
-                content: fileData.content, // This is already base64 encoded from GitHub
-                path: fullPath,
-                type: 'image'
-            });
+            res.setHeader('Content-Type', fileData.contentType);
+            res.setHeader('Cache-Control', 'private, no-store');
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            res.status(200);
+            Readable.fromWeb(fileData.stream).on('error', (error) => {
+                console.error('Error streaming image from GitHub:', error);
+                res.destroy(error);
+            }).pipe(res);
+            return;
 
         } else if (req.method === 'POST') {
             // Upload new image

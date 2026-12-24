@@ -3,6 +3,14 @@
   "framework": null,
   "buildCommand": "pnpm run build",
   "outputDirectory": "build/client",
+  "functions": {
+    "api/commit-image.js": {
+      "maxDuration": 60
+    },
+    "api/rename-image.js": {
+      "maxDuration": 60
+    }
+  },
   "trailingSlash": false,
   "redirects": [
     {

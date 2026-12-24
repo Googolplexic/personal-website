@@ -90,7 +90,7 @@ async function createOrigami(data) {
         `Add origami ${title} - configuration`
     );
 
-    // Images are uploaded separately via /api/upload-image to avoid payload size limits
+    // Images are uploaded separately through private Blob staging.
     return slug;
 }
 
@@ -150,7 +150,7 @@ async function createProject(data) {
         `Add project ${title} - configuration`
     );
 
-    // Images are uploaded separately via /api/upload-image to avoid payload size limits
+    // Images are uploaded separately through private Blob staging.
     return slug;
 }
 

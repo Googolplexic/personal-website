@@ -101,30 +101,36 @@ export async function getFileFromGitHub(path) {
 
 // Helper function to get image file content from GitHub (returns base64)
 export async function getImageFromGitHub(path) {
-    try {
-        const response = await octokit.rest.repos.getContent({
-            owner: REPO_OWNER,
-            repo: REPO_NAME,
-            path: path,
-            ref: BRANCH,
-        });
+    const image = await getImageStreamFromGitHub(path);
+    if (!image) return null;
+    const bytes = Buffer.from(await new Response(image.stream).arrayBuffer());
+    return { content: bytes.toString('base64'), sha: null };
+}
 
-        if (response.data.type === 'file') {
-            // For images, return the base64 content directly (GitHub API returns it base64 encoded)
-            // Remove any newlines that GitHub might add
-            const cleanBase64 = response.data.content.replace(/\n/g, '');
-            return {
-                content: cleanBase64,
-                sha: response.data.sha,
-            };
-        }
-        return null;
-    } catch (error) {
-        if (error.status === 404) {
-            return null; // File doesn't exist
-        }
-        throw error;
+/** Stream raw image bytes for the admin editor so large files do not become oversized JSON responses. */
+export async function getImageStreamFromGitHub(path) {
+    const token = process.env.GITHUB_TOKEN;
+    if (!token) throw new Error('GITHUB_TOKEN is not configured');
+
+    const url = new URL(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${path}`);
+    url.searchParams.set('ref', BRANCH);
+    const response = await fetch(url, {
+        headers: {
+            accept: 'application/vnd.github.raw',
+            authorization: `Bearer ${token}`,
+            'x-github-api-version': '2022-11-28',
+        },
+    });
+    if (response.status === 404) return null;
+    if (!response.ok || !response.body) {
+        throw new Error(`GitHub image download failed (${response.status})`);
     }
+
+    const extension = path.split('.').pop()?.toLowerCase();
+    const contentType = {
+        jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+    }[extension] || 'application/octet-stream';
+    return { stream: response.body, contentType };
 }
 
 // Helper function to create/update file in GitHub
