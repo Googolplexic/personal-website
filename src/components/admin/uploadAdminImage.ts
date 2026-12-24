@@ -38,7 +38,7 @@ export async function uploadAdminImage(
 
     onProgress?.('staging', 0);
     const uploadController = new AbortController();
-    const uploadTimeout = window.setTimeout(() => uploadController.abort(), 120_000);
+    const uploadTimeout = window.setTimeout(() => uploadController.abort(), 15 * 60_000);
     let staged;
     try {
         staged = await upload(
@@ -55,7 +55,7 @@ export async function uploadAdminImage(
         );
     } catch (error) {
         if (uploadController.signal.aborted) {
-            throw errorWithCause(`${file.name} upload timed out after 2 minutes. Check your connection and retry.`, error);
+            throw errorWithCause(`${file.name} upload timed out after 15 minutes. Check your connection and retry.`, error);
         }
         throw errorWithCause(`${file.name} could not be staged: ${error instanceof Error ? error.message : 'upload failed'}`, error);
     } finally {

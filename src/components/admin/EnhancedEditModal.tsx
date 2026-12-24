@@ -321,7 +321,7 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
             }
 
         } catch (error) {
-            setError('Failed to upload images');
+            setError(error instanceof Error ? error.message : 'Failed to upload images');
             console.error('Failed to upload images:', error);
         } finally {
             setUploading(false);
