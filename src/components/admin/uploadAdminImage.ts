@@ -29,7 +29,7 @@ export async function uploadAdminImage(file: File, target: ImageTarget): Promise
         {
             access: 'private',
             contentType,
-            handleUploadUrl: apiUrl('/upload-blob'),
+            handleUploadUrl: apiUrl('/upload-image'),
             multipart: file.size >= 5 * 1024 * 1024,
         },
     );
@@ -38,7 +38,7 @@ export async function uploadAdminImage(file: File, target: ImageTarget): Promise
     for (let attempt = 0; attempt < 3; attempt++) {
         let response: Response;
         try {
-            response = await fetch(apiUrl('/commit-image'), {
+            response = await fetch(apiUrl('/upload-image'), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

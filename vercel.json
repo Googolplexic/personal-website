@@ -4,7 +4,7 @@
   "buildCommand": "pnpm run build",
   "outputDirectory": "build/client",
   "functions": {
-    "api/commit-image.js": {
+    "api/upload-image.js": {
       "maxDuration": 60
     },
     "api/rename-image.js": {
