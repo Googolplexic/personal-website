@@ -29,6 +29,7 @@
   "dependencies": {
     "@octokit/rest": "^20.0.2",
     "@vercel/analytics": "^1.4.1",
+    "@vercel/blob": "^3.0.1",
     "@vercel/speed-insights": "^1.1.0",
     "bcryptjs": "^3.0.2",
     "jsonwebtoken": "^9.0.2",

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { apiUrl, newIdempotencyKey } from '../../config/api';
+import { uploadAdminImage } from './uploadAdminImage';
 
 interface OrigamiFormData {
     title: string;
@@ -113,44 +114,29 @@ export function OrigamiForm() {
             const result = await response.json();
             const slug = result.slug;
 
-            // Step 2: Upload images one-by-one via /api/upload-image
+            // Step 2: Stage images directly in Blob, then commit each one through the API
             const failedImages: string[] = [];
             if (images && images.length > 0) {
                 let regularIndex = 0;
                 for (let i = 0; i < images.length; i++) {
                     const file = Array.from(images)[i];
-                    const base64 = await new Promise<string>((resolve) => {
-                        const reader = new FileReader();
-                        reader.onload = () => resolve(reader.result as string);
-                        reader.readAsDataURL(file);
-                    });
-
                     const isPattern = file.name.toLowerCase().includes('pattern');
-                    const ext = file.name.split('.').pop();
+                    const extension = file.name.split('.').pop()?.toLowerCase();
                     let fileName: string;
                     if (isPattern) {
-                        fileName = `${slug}-pattern.${ext}`;
+                        fileName = `${slug}-pattern.${extension}`;
                     } else {
                         regularIndex++;
-                        fileName = `${String(regularIndex).padStart(2, '0')}-${slug}.${ext}`;
+                        fileName = `${String(regularIndex).padStart(2, '0')}-${slug}.${extension}`;
                     }
 
-                    const imgRes = await fetch(apiUrl('/upload-image'), {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `${submissionKey}-${i}` },
-                        credentials: 'include',
-                        body: JSON.stringify({
-                            type: 'origami',
-                            slug,
-                            category: formData.category,
-                            imageData: base64,
-                            fileName,
-                        }),
-                    });
-
-                    if (!imgRes.ok) {
-                        failedImages.push(file.name);
-                        console.error(`Failed to upload image ${i + 1}`);
+                    try {
+                        await uploadAdminImage(file, {
+                            type: 'origami', slug, category: formData.category, fileName,
+                        });
+                    } catch (error) {
+                        failedImages.push(error instanceof Error ? error.message : file.name);
+                        console.error(`Failed to upload image ${i + 1}`, error);
                     }
                 }
             }
@@ -309,7 +295,7 @@ export function OrigamiForm() {
                             type="file"
                             id="origami-images"
                             multiple
-                            accept="image/*"
+                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                             required
                             onChange={handleImageChange}
                             className="admin-input file:mr-4 file:py-1 file:px-3 file:rounded-sm file:border-0 file:text-sm file:bg-surface file:text-ink-muted hover:file:text-ink"

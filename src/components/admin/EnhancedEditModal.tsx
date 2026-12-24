@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiUrl, newIdempotencyKey } from '../../config/api';
+import { uploadAdminImage } from './uploadAdminImage';
 import { marked } from 'marked';
 
 /** How long the undo toast waits before a delete reaches the server */
@@ -28,6 +29,15 @@ interface PendingDelete {
 }
 
 const insertAt = <T,>(list: T[], index: number, item: T) => [...list.slice(0, index), item, ...list.slice(index)];
+
+const blobToDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === 'string'
+        ? resolve(reader.result)
+        : reject(new Error('Could not read image data'));
+    reader.onerror = () => reject(new Error('Could not read image data'));
+    reader.readAsDataURL(blob);
+});
 
 // Function to remove frontmatter from markdown content
 const removeFrontmatter = (content: string): string => {
@@ -86,7 +96,7 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
 
                     // Create image objects with URLs
                     const imageObjects = imageFiles.map((file: { name: string; type: string }) => {
-                        // Create API URL for fetching image data, not for direct display
+                        // Fetch through the authenticated API so large files can be streamed.
                         let imageApiUrl;
                         if (type === 'project') {
                             // For projects, file.name already includes "images/" prefix from the API
@@ -96,39 +106,19 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
                         }
                         return {
                             name: file.name,
-                            apiUrl: imageApiUrl, // For fetching data
-                            url: null as string | null // Will be set later with base64 data
+                            apiUrl: imageApiUrl,
+                            url: null as string | null
                         };
                     });
 
-                    // Load image data and convert to data URLs
+                    // Load image bytes and create data URLs for the existing lightbox UI.
                     const loadImagePromises = imageObjects.map(async (imageObj: { name: string; apiUrl: string; url: string | null }) => {
                         try {
                             const response = await fetch(imageObj.apiUrl, {
                                 credentials: 'include'
                             });
                             if (response.ok) {
-                                const data = await response.json();
-
-                                // Determine MIME type from file extension
-                                const fileName = imageObj.name.toLowerCase();
-                                console.log('Processing image file:', fileName);
-
-                                let mimeType = 'image/jpeg'; // default
-                                if (fileName.endsWith('.png')) mimeType = 'image/png';
-                                else if (fileName.endsWith('.gif')) mimeType = 'image/gif';
-                                else if (fileName.endsWith('.webp')) mimeType = 'image/webp';
-                                else if (fileName.endsWith('.svg')) mimeType = 'image/svg+xml';
-                                else if (fileName.endsWith('.jpg') || fileName.endsWith('.jpeg')) mimeType = 'image/jpeg';
-
-                                console.log('Detected MIME type:', mimeType, 'for file:', fileName);
-
-                                // Ensure base64 data is clean (no extra encoding)
-                                const base64Data = data.content;
-                                console.log('Image data for', imageObj.name, ':', base64Data.substring(0, 50) + '...');
-
-                                // Convert base64 to data URL
-                                imageObj.url = `data:${mimeType};base64,${base64Data}`;
+                                imageObj.url = await blobToDataUrl(await response.blob());
                             } else {
                                 console.error('Failed to fetch image:', imageObj.name, 'Status:', response.status);
                             }
@@ -243,18 +233,8 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
             const fileArr = Array.from(files);
             for (let i = 0; i < fileArr.length; i++) {
                 const file = fileArr[i];
-                // Convert file to base64
-                const base64Data = await new Promise<string>((resolve) => {
-                    const reader = new FileReader();
-                    reader.onload = (e) => {
-                        const result = e.target?.result as string;
-                        resolve(result); // This includes "data:image/...;base64,..."
-                    };
-                    reader.readAsDataURL(file);
-                });
-
                 // Build a properly formatted filename
-                const ext = file.name.split('.').pop() || 'jpg';
+                const ext = file.name.split('.').pop()?.toLowerCase() || '';
                 let renamedFile: string;
 
                 if (type === 'project') {
@@ -275,27 +255,12 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
                     }
                 }
 
-                // Upload using the images API
-                const uploadUrl = type === 'project'
-                    ? apiUrl(`/images?path=project/${path}`)
-                    : apiUrl(`/images?path=origami/${category}/${path}`);
-
-                const response = await fetch(uploadUrl, {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Idempotency-Key': newIdempotencyKey(),
-                    },
-                    body: JSON.stringify({
-                        imageData: base64Data,
-                        fileName: renamedFile
-                    })
+                await uploadAdminImage(file, {
+                    type,
+                    slug: path,
+                    category,
+                    fileName: renamedFile,
                 });
-
-                if (!response.ok) {
-                    throw new Error(`Failed to upload ${file.name}`);
-                }
             }
 
             // Refresh the image list by re-triggering the useEffect
@@ -329,25 +294,14 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
                     };
                 });
 
-                // Load image data and convert to data URLs
+                // Load image bytes and create data URLs for the existing lightbox UI.
                 const loadImagePromises = imageObjects.map(async (imageObj: { name: string; apiUrl: string; url: string | null }) => {
                     try {
                         const response = await fetch(imageObj.apiUrl, {
                             credentials: 'include'
                         });
                         if (response.ok) {
-                            const data = await response.json();
-
-                            // Determine MIME type from file extension
-                            const fileName = imageObj.name.toLowerCase();
-                            let mimeType = 'image/jpeg'; // default
-                            if (fileName.endsWith('.png')) mimeType = 'image/png';
-                            else if (fileName.endsWith('.gif')) mimeType = 'image/gif';
-                            else if (fileName.endsWith('.webp')) mimeType = 'image/webp';
-                            else if (fileName.endsWith('.svg')) mimeType = 'image/svg+xml';
-                            else if (fileName.endsWith('.jpg') || fileName.endsWith('.jpeg')) mimeType = 'image/jpeg';
-
-                            imageObj.url = `data:${mimeType};base64,${data.content}`;
+                            imageObj.url = await blobToDataUrl(await response.blob());
                         }
                     } catch (error) {
                         console.error('Failed to load image:', imageObj.name, error);
@@ -448,57 +402,25 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
         renameTo(oldName, displayNewName);
         setRenamingImage(null);
         setNewImageName('');
-        const actionKey = newIdempotencyKey();
-
         try {
-            // Step 1: Get the existing image data
-            const getUrl = type === 'project'
-                ? apiUrl(`/images?path=project/${path}&file=${oldName}`)
-                : apiUrl(`/images?path=origami/${category}/${path}&file=${oldName}`);
-
-            const getResponse = await fetch(getUrl, {
-                credentials: 'include'
-            });
-
-            if (!getResponse.ok) {
-                fail('Failed to fetch image for renaming');
-                return;
-            }
-
-            const imageData = await getResponse.json();
-
-            // Step 2: Upload with new name (without the images/ prefix for projects)
-            const uploadUrl = type === 'project'
-                ? apiUrl(`/images?path=project/${path}`)
-                : apiUrl(`/images?path=origami/${category}/${path}`);
-
-            const uploadResponse = await fetch(uploadUrl, {
-                method: 'POST',
+            const requestPath = type === 'project' ? `project/${path}` : `origami/${category}/${path}`;
+            const response = await fetch(apiUrl('/rename-image'), {
+                method: 'PUT',
                 credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Idempotency-Key': `${actionKey}-copy`,
+                    'Idempotency-Key': newIdempotencyKey(),
                 },
                 body: JSON.stringify({
-                    imageData: `data:image/jpeg;base64,${imageData.content}`, // Ensure proper format
-                    fileName: cleanNewName
-                })
+                    path: requestPath,
+                    file: oldName,
+                    newName: cleanNewName,
+                }),
             });
 
-            if (!uploadResponse.ok) {
-                fail('Failed to upload renamed image');
-                return;
-            }
-
-            // Step 3: Delete old image. The copy exists by now, so the new name stays either way.
-            const deleteResponse = await fetch(getUrl, {
-                method: 'DELETE',
-                credentials: 'include',
-                headers: { 'Idempotency-Key': `${actionKey}-remove` },
-            });
-
-            if (!deleteResponse.ok) {
-                setError(`Renamed, but the old copy (${oldName}) is still there. Delete it to tidy up.`);
+            if (!response.ok) {
+                const body = await response.json().catch(() => ({})) as { error?: string };
+                fail(body.error || `Failed to rename ${oldName}`);
             }
         } catch (error) {
             fail('Failed to rename image');
@@ -670,7 +592,7 @@ export function EnhancedEditModal({ isOpen, onClose, title, path, type, category
                                             <input
                                                 type="file"
                                                 multiple
-                                                accept="image/*"
+                                                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                                 onChange={handleImageUpload}
                                                 className="hidden"
                                                 disabled={uploading}
