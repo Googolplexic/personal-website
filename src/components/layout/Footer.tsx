@@ -1,5 +1,4 @@
 import { Link as RouterLink, useLocation } from 'react-router';
-import { SpotlightToggle } from './SpotlightToggle';
 import { FOOTER_META_LINK } from './footerStyles';
 
 declare const __GIT_HASH__: string;
@@ -67,10 +66,6 @@ export function Footer() {
                         </li>
                     ))}
                 </ul>
-
-                <div className="col-span-full md:col-span-2 md:justify-self-end self-start">
-                    <SpotlightToggle />
-                </div>
 
                 <div className="col-span-full border-t border-solid border-line pt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs font-body uppercase tracking-[0.15em] text-ink-faint">
                     <a

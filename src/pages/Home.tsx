@@ -79,18 +79,25 @@ function dimHero(section: HTMLElement, name: HTMLElement | null) {
     section.querySelector('.hero-spotlight')?.classList.remove('visible');
     if (!name) return;
     name.style.transition = 'filter 0.5s ease-out';
-    name.style.backgroundImage = `linear-gradient(90deg, ${NAME_COLOR} 0%, ${NAME_COLOR} 100%)`;
-    name.style.filter = 'drop-shadow(0 0 0px rgba(255, 248, 230, 0)) drop-shadow(0 0 0px rgba(255, 255, 248, 0))';
+    name.style.removeProperty('background-image');
+    name.style.removeProperty('background-clip');
+    name.style.removeProperty('-webkit-background-clip');
+    name.style.color = NAME_COLOR;
+    name.style.removeProperty('-webkit-text-fill-color');
+    name.style.filter = 'none';
 }
 
 /** Drops the lighting at once, for when the hero is off screen or the spotlight is switched off. */
 function clearHero(section: HTMLElement, name: HTMLElement | null) {
     section.querySelector('.hero-spotlight')?.classList.remove('visible');
     if (!name) return;
-    name.style.backgroundImage = 'none';
-    name.style.color = NAME_COLOR;
-    name.style.webkitTextFillColor = 'unset';
-    name.style.filter = 'drop-shadow(0 0 0px rgba(255, 248, 230, 0))';
+    name.style.removeProperty('background-image');
+    name.style.removeProperty('background-clip');
+    name.style.removeProperty('-webkit-background-clip');
+    name.style.removeProperty('color');
+    name.style.removeProperty('-webkit-text-fill-color');
+    name.style.removeProperty('filter');
+    name.style.removeProperty('transition');
 }
 
 export function Home({ featured }: HomeProps) {
@@ -112,6 +119,10 @@ export function Home({ featured }: HomeProps) {
         // At most one lighting update per frame, however fast mousemove fires
         frameRef.current = requestAnimationFrame(() => {
             frameRef.current = 0;
+            if (document.documentElement.classList.contains('spotlight-disabled')) {
+                clearHero(section, nameRef.current);
+                return;
+            }
             lightHero(section, nameRef.current, pointerRef.current.x, pointerRef.current.y);
         });
     }, []);
@@ -125,7 +136,11 @@ export function Home({ featured }: HomeProps) {
     useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
 
     useEffect(() => {
-        if (!spotlightEnabled && heroRef.current) clearHero(heroRef.current, nameRef.current);
+        if (!spotlightEnabled && heroRef.current) {
+            cancelAnimationFrame(frameRef.current);
+            frameRef.current = 0;
+            clearHero(heroRef.current, nameRef.current);
+        }
     }, [spotlightEnabled]);
 
     useEffect(() => {

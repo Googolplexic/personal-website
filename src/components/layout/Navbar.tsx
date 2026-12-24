@@ -4,6 +4,7 @@ import { cn } from '../../utils/styles';
 import { useHydrated } from '../../utils/useHydrated';
 import { openCommandMenu, preloadCommandMenu, shortcutLabel } from '../command/openCommandMenu';
 import { SearchIcon } from '../ui/SearchIcon';
+import { SpotlightToggle } from './SpotlightToggle';
 
 export function Navbar() {
     const [scrolled, setScrolled] = useState(false);
@@ -52,11 +53,11 @@ export function Navbar() {
                 </RouterLink>
 
                 {/* Desktop Navigation */}
-                <div className="hidden sm:flex items-center gap-4 md:gap-6 lg:gap-10 shrink-0">
+                <div className="hidden sm:flex items-center gap-4 md:gap-6 lg:gap-6 shrink-0">
                     <NavLink to="/">Home</NavLink>
                     <NavLink to="/portfolio">Portfolio</NavLink>
                     <NavLink to="/origami">Origami</NavLink>
-                    <span aria-hidden="true" className="h-3 w-px bg-line-strong" />
+                    <span aria-hidden="true" className="hidden md:inline-flex h-3 w-px bg-line-strong" />
                     {/* Styled as one more nav link; focus gets the gold underline, not a box round the whole thing */}
                     <button
                         type="button"
@@ -73,6 +74,9 @@ export function Navbar() {
                             {shortcut}
                         </span>
                     </button>
+                    <span className="hidden md:inline-flex md:-ml-2">
+                        <SpotlightToggle />
+                    </span>
                 </div>
 
                 {/* Mobile search and menu buttons */}

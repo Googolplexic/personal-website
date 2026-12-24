@@ -6,7 +6,7 @@
   "type": "module",
   "homepage": "https://www.colemanlai.com",
   "scripts": {
-    "dev": "react-router dev",
+    "dev": "node scripts/dev.mjs",
     "optimize-images": "node scripts/optimize-images.mjs",
     "prepare": "husky",
     "sync-version": "node scripts/sync-package-version.mjs",

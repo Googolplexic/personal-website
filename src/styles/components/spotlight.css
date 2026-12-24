@@ -1,5 +1,29 @@
 /* Spotlight overlays and interactive dimming */
 @layer components {
+  .spotlight-toggle {
+    color: var(--color-ink-faint);
+    transition: color 180ms ease;
+  }
+  .spotlight-toggle[aria-pressed="true"],
+  .spotlight-toggle:hover,
+  .spotlight-toggle:focus-visible {
+    color: var(--color-gold);
+  }
+  .spotlight-toggle svg {
+    transition: filter 180ms ease;
+  }
+  .spotlight-toggle[aria-pressed="true"] svg,
+  .spotlight-toggle:hover svg,
+  .spotlight-toggle:focus-visible svg {
+    filter: drop-shadow(0 0 9px rgba(255, 239, 195, 0.95)) drop-shadow(0 0 18px rgba(255, 224, 160, 0.8));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spotlight-toggle,
+    .spotlight-toggle svg {
+      transition: none;
+    }
+  }
+
   #global-spotlight {
     position: fixed;
     inset: 0;
@@ -94,6 +118,18 @@
   html.spotlight-disabled #page-dim {
     opacity: 0 !important;
     display: none !important;
+  }
+  /* The saved preference is applied in the document head before hydration.
+     Also reset the hero title here so a previous inline spotlight paint can
+     never leave transparent text over an empty background after a reload. */
+  html.spotlight-disabled .hero-black-fade .gallery-heading {
+    background-image: none !important;
+    background-clip: initial !important;
+    -webkit-background-clip: initial !important;
+    color: var(--color-ink) !important;
+    -webkit-text-fill-color: var(--color-ink) !important;
+    filter: none !important;
+    transition: none !important;
   }
   html.spotlight-disabled .spotlight-group:hover .spotlight-item:not(:hover),
   html.spotlight-disabled .spotlight-group:hover .spotlight-item:hover,
