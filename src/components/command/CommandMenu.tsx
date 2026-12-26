@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router';
 import { useSpotlightPreference } from '../../useSpotlightPreference';
 import { cn } from '../../utils/styles';
+import { trackTelemetry } from '../../utils/telemetry';
 import { Kbd } from '../ui/Kbd';
 import { SearchIcon } from '../ui/SearchIcon';
 import { loadSearchIndex, matchScore, type SearchEntry } from './searchIndex';
@@ -103,6 +104,16 @@ export function CommandMenu({ open, onClose, onExited }: { open: boolean; onClos
             .catch(() => { if (current) setLoadFailed(true); });
         return () => { current = false; };
     }, []);
+
+    // Count a settled navbar search, whether it leads to a result or not.
+    useEffect(() => {
+        const term = query.trim();
+        if (!open || term.length < 2) return;
+        const timer = window.setTimeout(() => {
+            trackTelemetry({ type: 'site_search', path: location.pathname, term, surface: 'navbar' });
+        }, 2000);
+        return () => window.clearTimeout(timer);
+    }, [location.pathname, open, query]);
 
     // Focus goes to the input, and back to whatever had it when the menu closes.
     // Only if it was showing its focus ring then: a button last clicked with the

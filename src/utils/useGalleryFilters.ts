@@ -12,7 +12,7 @@ export function useGalleryFilters() {
         const term = filters.search.trim();
         if (term.length < 2) return;
         const timer = window.setTimeout(() => {
-            trackTelemetry({ type: 'site_search', path: window.location.pathname, term });
+            trackTelemetry({ type: 'site_search', path: window.location.pathname, term, surface: 'gallery' });
         }, 2000);
         return () => window.clearTimeout(timer);
     }, [filters.search]);

@@ -74,7 +74,8 @@ function validateEvent(body) {
     if (body.type === 'gallery_view') return { type: body.type, path: body.path };
     if (body.type === 'site_search') {
         const term = normalizeSearchTerm(body.term);
-        return term ? { type: body.type, term } : null;
+        const surface = body.surface === undefined ? 'gallery' : body.surface;
+        return term && ['navbar', 'gallery'].includes(surface) ? { type: body.type, path: body.path, term, surface } : null;
     }
     return null;
 }
@@ -86,7 +87,7 @@ function fieldsForEvent(event) {
     ];
     if (event.type === 'share') return [`share|${event.path}|${event.method}`];
     if (event.type === 'gallery_view') return [`gallery|${event.path}`];
-    return [`search|${event.term}`];
+    return [`search|${event.surface}|${event.term}`];
 }
 
 async function recordEvent(event) {
@@ -110,22 +111,19 @@ function topEntries(map, minimumCount = 1) {
         .slice(0, 20);
 }
 
-async function readMetrics(periodDays) {
-    const today = new Date();
-    const firstDay = new Date(today);
-    firstDay.setUTCDate(firstDay.getUTCDate() - (periodDays - 1));
-    const maxDay = today.toISOString().slice(0, 10);
+async function readMetrics(startDay, endDay) {
     const totals = { pageViews: 0, shares: 0, galleryViews: 0, searches: 0 };
     const pages = {};
     const sources = {};
     const shares = {};
     const galleryViews = {};
     const searchTerms = {};
+    const searchSurfaces = {};
     const days = [];
-    const asOf = maxDay;
+    const asOf = endDay;
 
     const dates = [];
-    for (let date = new Date(firstDay); date <= today; date.setUTCDate(date.getUTCDate() + 1)) {
+    for (let date = new Date(`${startDay}T00:00:00.000Z`); date <= new Date(`${endDay}T00:00:00.000Z`); date.setUTCDate(date.getUTCDate() + 1)) {
         dates.push(date.toISOString().slice(0, 10));
     }
     const dailyCounts = await Promise.all(dates.map((day) => redis.hgetall(`${COUNTS_PREFIX}${day}`)));
@@ -153,8 +151,14 @@ async function readMetrics(periodDays) {
                 increment(galleryViews, parts[0], count);
                 dayGalleryViews += Number(count);
             } else if (kind === 'search') {
-                increment(searchTerms, parts.join('|'), count);
-                daySearches += Number(count);
+                const isSuffixed = parts.length >= 2 && (parts[0] === 'navbar' || parts[0] === 'gallery');
+                const surface = isSuffixed ? parts[0] : 'gallery';
+                const term = (isSuffixed ? parts.slice(1) : parts).join('|');
+                if (term) {
+                    increment(searchTerms, term, count);
+                    increment(searchSurfaces, surface, count);
+                    daySearches += Number(count);
+                }
             }
         }
         totals.pageViews += pageViews;
@@ -165,7 +169,7 @@ async function readMetrics(periodDays) {
     }
 
     return {
-        periodDays,
+        periodDays: dates.length,
         asOf,
         totals,
         pages: topEntries(pages),
@@ -173,8 +177,15 @@ async function readMetrics(periodDays) {
         shares: topEntries(shares),
         galleryViews: topEntries(galleryViews),
         searchTerms: topEntries(searchTerms, 3),
+        searchSurfaces: topEntries(searchSurfaces),
         days,
     };
+}
+
+function isUtcDay(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 export default async function handler(req, res) {
@@ -210,10 +221,25 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
         if (!requireAdmin(req, res)) return;
-        const periodDays = Number(req.query?.days ?? 30);
-        if (![7, 30].includes(periodDays)) return res.status(400).json({ error: 'days must be 7 or 30' });
+        const today = new Date().toISOString().slice(0, 10);
+        let startDay = req.query?.from;
+        let endDay = req.query?.to;
+        if (startDay === undefined && endDay === undefined && req.query?.days !== undefined) {
+            const legacyDays = Number(req.query.days);
+            if (![7, 30, 45].includes(legacyDays)) return res.status(400).json({ error: 'days must be 7, 30, or 45' });
+            startDay = addDays(today, -(legacyDays - 1));
+            endDay = today;
+        }
+        if (!isUtcDay(startDay) || !isUtcDay(endDay) || startDay > endDay) {
+            return res.status(400).json({ error: 'from and to must be valid UTC dates in ascending order' });
+        }
+        const earliestDay = addDays(today, -44);
+        const periodDays = Math.round((Date.parse(`${endDay}T00:00:00.000Z`) - Date.parse(`${startDay}T00:00:00.000Z`)) / 86400000) + 1;
+        if (startDay < earliestDay || endDay > today || periodDays > 45) {
+            return res.status(400).json({ error: 'date range must be within the most recent 45 UTC days' });
+        }
         try {
-            return res.status(200).json(await readMetrics(periodDays));
+            return res.status(200).json(await readMetrics(startDay, endDay));
         } catch (error) {
             console.error('Telemetry metrics read failed:', error instanceof Error ? error.name : 'unknown error');
             return res.status(503).json({ error: 'Telemetry metrics are temporarily unavailable' });

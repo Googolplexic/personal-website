@@ -6,6 +6,24 @@ interface MetricEntry {
 interface DayMetrics {
     date: string;
     pageViews: number;
+    shares: number;
+    galleryViews: number;
+    searches: number;
+}
+
+export type ActivityMetric = 'pageViews' | 'shares' | 'galleryViews' | 'searches';
+
+const metricLabels: Record<ActivityMetric, string> = {
+    pageViews: 'page views',
+    shares: 'shares',
+    galleryViews: 'gallery opens',
+    searches: 'site searches',
+};
+
+function niceStep(value: number) {
+    const magnitude = 10 ** Math.floor(Math.log10(value));
+    const scaled = value / magnitude;
+    return (scaled <= 1 ? 1 : scaled <= 2 ? 2 : scaled <= 5 ? 5 : 10) * magnitude;
 }
 
 export function SummaryCard({ label, value, note }: { label: string; value: number; note: string }) {
@@ -20,32 +38,75 @@ export function SummaryCard({ label, value, note }: { label: string; value: numb
     );
 }
 
-export function DailyPageViews({ days, periodDays }: { days: DayMetrics[]; periodDays: number }) {
+export function DailyActivityChart({ days, metric }: { days: DayMetrics[]; metric: ActivityMetric }) {
     const chartDays = [...days].sort((a, b) => a.date.localeCompare(b.date));
-    const maxViews = Math.max(1, ...chartDays.map((day) => day.pageViews));
-    const labelEvery = periodDays === 7 ? 1 : 5;
+    const maxValue = Math.max(0, ...chartDays.map((day) => day[metric]));
+    const step = maxValue <= 4 ? 1 : niceStep(maxValue / 4);
+    const scaleMax = step * 4;
+    const plot = { left: 46, right: 944, top: 16, bottom: 206 };
+    const plotWidth = plot.right - plot.left;
+    const plotHeight = plot.bottom - plot.top;
+    const slotWidth = chartDays.length ? plotWidth / chartDays.length : plotWidth;
+    const barWidth = Math.min(17, Math.max(3, slotWidth * 0.58));
+    const labelEvery = chartDays.length <= 10 ? 1 : chartDays.length <= 30 ? 5 : 7;
+    const ticks = Array.from({ length: 5 }, (_, index) => index * step);
 
     return (
-        <div className="telemetry-chart" style={{ gridTemplateColumns: `repeat(${Math.max(1, chartDays.length)}, minmax(0, 1fr))` }} role="img" aria-label={`Daily page views for the last ${periodDays} days. Peak ${maxViews === 1 && chartDays.every((day) => day.pageViews === 0) ? 0 : maxViews} views.`}>
-            {chartDays.map((day, index) => {
-                const showLabel = index === 0 || index % labelEvery === 0 || index === chartDays.length - 1;
-                const height = day.pageViews ? Math.max(3, (day.pageViews / maxViews) * 100) : 0;
-                return (
-                    <div className="telemetry-chart-column" key={day.date}>
-                        <span className="sr-only">{day.date}: {day.pageViews} page views</span>
-                        <div className="telemetry-chart-track" aria-hidden="true">
-                            <div className="telemetry-chart-bar" style={{ height: `${height}%` }} />
-                        </div>
-                        <span className="telemetry-chart-label" aria-hidden="true">{showLabel ? day.date.slice(5).replace('-', '/') : ''}</span>
-                    </div>
-                );
-            })}
-            {chartDays.length === 0 && <p className="telemetry-chart-empty">No page views in this period.</p>}
+        <div className="telemetry-chart-wrap">
+            <svg
+                className="telemetry-chart"
+                viewBox="0 0 960 246"
+                role="img"
+                aria-label={`Daily ${metricLabels[metric]} for ${chartDays.length} days. Peak ${maxValue}.`}
+                preserveAspectRatio="none"
+            >
+                {ticks.map((tick) => {
+                    const y = plot.bottom - (tick / scaleMax) * plotHeight;
+                    return (
+                        <g key={tick}>
+                            <line x1={plot.left} x2={plot.right} y1={y} y2={y} className="telemetry-chart-gridline" />
+                            <text x={plot.left - 9} y={y + 3} textAnchor="end" className="telemetry-chart-y-label">{tick}</text>
+                        </g>
+                    );
+                })}
+                <line x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} className="telemetry-chart-baseline" />
+                {chartDays.map((day, index) => {
+                    const value = day[metric];
+                    const height = value === 0 ? 0 : Math.max(1.5, (value / scaleMax) * plotHeight);
+                    const x = plot.left + (index * slotWidth) + ((slotWidth - barWidth) / 2);
+                    const y = plot.bottom - height;
+                    const showLabel = index === 0 || index % labelEvery === 0 || index === chartDays.length - 1;
+                    return (
+                        <g key={day.date}>
+                            <rect
+                                x={x}
+                                y={y}
+                                width={barWidth}
+                                height={height}
+                                className={value > 0 ? 'telemetry-chart-bar' : 'telemetry-chart-zero'}
+                            >
+                                <title>{day.date}: {value} {metricLabels[metric]}</title>
+                            </rect>
+                            {showLabel && (
+                                <text x={plot.left + ((index + 0.5) * slotWidth)} y="228" textAnchor="middle" className="telemetry-chart-x-label">
+                                    {day.date.slice(5).replace('-', '/')}
+                                </text>
+                            )}
+                        </g>
+                    );
+                })}
+                {maxValue === 0 && <text x={(plot.left + plot.right) / 2} y="110" textAnchor="middle" className="telemetry-chart-no-data">No {metricLabels[metric]} in this range</text>}
+            </svg>
         </div>
     );
 }
 
-export function MetricList({ title, entries, empty, note }: { title: string; entries: MetricEntry[]; empty: string; note?: string }) {
+export function MetricList({ title, entries, empty, note, query = '' }: { title: string; entries: MetricEntry[]; empty: string; note?: string; query?: string }) {
+    const normalizedQuery = query.trim().toLocaleLowerCase();
+    const visibleEntries = normalizedQuery
+        ? entries.filter((entry) => entry.label.toLocaleLowerCase().includes(normalizedQuery))
+        : entries;
+
     return (
         <section className="telemetry-card telemetry-breakdown" aria-label={title}>
             <div className="telemetry-section-heading">
@@ -53,18 +114,18 @@ export function MetricList({ title, entries, empty, note }: { title: string; ent
                     <h3>{title}</h3>
                     {note && <p>{note}</p>}
                 </div>
-                <span className="telemetry-item-count">{entries.length}</span>
+                <span className="telemetry-item-count" aria-label={`${visibleEntries.length} entries`}>{visibleEntries.length}</span>
             </div>
-            {entries.length ? (
+            {visibleEntries.length ? (
                 <ol>
-                    {entries.map((entry) => (
+                    {visibleEntries.map((entry) => (
                         <li key={entry.label}>
                             <span title={entry.label}>{entry.label}</span>
                             <strong>{entry.count.toLocaleString()}</strong>
                         </li>
                     ))}
                 </ol>
-            ) : <p className="telemetry-empty">{empty}</p>}
+            ) : <p className="telemetry-empty">{entries.length && normalizedQuery ? 'No details match that filter.' : empty}</p>}
         </section>
     );
 }
