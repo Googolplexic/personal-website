@@ -23,8 +23,8 @@ export const shouldRevalidate = keepDataOnQueryChange;
 export const meta: Route.MetaFunction = ({ loaderData }) => {
     const pieces = loaderData ? [...loaderData.myDesigns, ...loaderData.otherDesigns] : [];
     return seoMeta({
-        title: 'Origami Gallery | Coleman Lai',
-        description: 'Discover intricate origami creations by Coleman Lai. View complex paper art designs, original patterns, and folding software.',
+        title: 'Origami Gallery | Complex Models & Original Designs | Coleman Lai',
+        description: 'Explore original origami designs, complex paper models, crease patterns, and folding software in Coleman Lai\'s origami gallery.',
         keywords: ['origami', 'paper art', 'Coleman Lai', 'complex origami', 'paper folding', 'origami artist', 'Vancouver origami', 'origami gallery', 'paper sculpture', 'geometric origami', 'origami designs'],
         pathname: '/origami',
         image: loaderData?.shareImage,
@@ -36,8 +36,8 @@ export const meta: Route.MetaFunction = ({ loaderData }) => {
         structuredData: [{
             '@context': 'https://schema.org',
             '@type': 'CollectionPage',
-            name: 'Origami | Coleman Lai',
-            description: 'A gallery of intricate origami creations by Coleman Lai, featuring complex designs, original patterns, and folding software.',
+            name: 'Origami Gallery: Complex Models & Original Designs | Coleman Lai',
+            description: 'Explore original origami designs, complex paper models, crease patterns, and folding software in Coleman Lai\'s origami gallery.',
             url: `${BASE_URL}/origami`,
             isPartOf: { '@type': 'WebSite', name: 'Coleman Lai', url: BASE_URL },
             author: {

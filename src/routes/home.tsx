@@ -14,7 +14,7 @@ export function loader() {
     return {
         featured: FEATURED_SLUGS.flatMap((slug) => cards.filter((item) => item.slug === slug)),
         shareImage: allOrigami.find((piece) => piece.slug === 'ryujin-3-5')?.modelImages[0],
-        builtOn: new Date().toISOString().slice(0, 10),
+        builtOn: new Date().toISOString(),
     };
 }
 
@@ -51,11 +51,6 @@ export const meta: Route.MetaFunction = ({ loaderData }) => seoMeta({
             url: BASE_URL,
             description: DESCRIPTION,
             author: { '@type': 'Person', name: 'Coleman Lai' },
-            potentialAction: {
-                '@type': 'SearchAction',
-                target: `${BASE_URL}/portfolio?search={search_term_string}`,
-                'query-input': 'required name=search_term_string',
-            },
         },
         {
             '@context': 'https://schema.org',
@@ -79,7 +74,7 @@ export const meta: Route.MetaFunction = ({ loaderData }) => seoMeta({
             '@context': 'https://schema.org',
             '@type': 'ProfilePage',
             mainEntity: { '@type': 'Person', name: 'Coleman Lai' },
-            dateCreated: '2024-01-01',
+            dateCreated: '2024-01-01T00:00:00Z',
             ...(loaderData && { dateModified: loaderData.builtOn }),
         },
     ],

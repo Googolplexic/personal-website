@@ -31,8 +31,11 @@ export const meta: Route.MetaFunction = ({ loaderData }) => {
     const pathname = `/portfolio/${project.slug}`;
     const image = project.images?.[0];
     const description = project.SEOdescription || project.summary;
+    const title = project.slug === 'personal-website'
+        ? 'Developer Portfolio Example Built with React | Coleman Lai'
+        : `${project.title} | Coleman Lai`;
     return seoMeta({
-        title: `${project.title} | Coleman Lai`,
+        title,
         description,
         keywords: project.keywords || [],
         pathname,

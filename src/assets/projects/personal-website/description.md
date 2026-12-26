@@ -1,7 +1,7 @@
 ---
 title: Personal Website
-summary: This site, right here!
-SEOdescription: Portfolio showcase of colemanlai.com - my personal website and gallery of software projects and origami. Built with React, React Router, TypeScript and Tailwind CSS, prerendered at build time and hosted on Vercel.
+summary: A personal developer portfolio and origami gallery built with React Router, TypeScript, Tailwind CSS, and Vercel.
+SEOdescription: A real-world developer portfolio example built with React Router, TypeScript, and Tailwind CSS. Explore the design, software project gallery, build-time prerendering, image pipeline, and source code.
 keywords:
 - personal portfolio
 - software developer portfolio
@@ -32,9 +32,9 @@ tags:
 - frontend
 ---
 
-## My own personal website and gallery, made via TypeScript + React
+## A personal developer portfolio built with React Router and TypeScript
 
-This website serves as my personal portfolio and origami gallery, and is hosted on Vercel (under my domain *colemanlai.com*). Thematically, I wanted it to feel like walking through a gallery or a theatre, hence the spotlight effects and the dark and gold colour scheme. It's been through a few rewrites by now; this is version 3, which rebuilt most of the site around that gallery idea. Some key features I was focussing on:
+This is my personal developer portfolio and origami gallery, built with React, React Router, TypeScript, and Tailwind CSS and hosted on Vercel. It is a working example of a portfolio website that combines software projects with a visual gallery, using a dark, gold-accented design inspired by a gallery or theatre. Version 3 rebuilt most of the site around that idea. Here are the main parts of the implementation:
 
 ### Project Portfolio
 

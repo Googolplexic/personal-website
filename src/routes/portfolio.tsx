@@ -4,7 +4,7 @@ import { allProjects, projectCard } from '../content.server';
 import { keepDataOnQueryChange } from '../utils/routeData';
 import { BASE_URL, seoMeta } from '../utils/seo';
 
-const DESCRIPTION = 'Browse my software development projects, including web applications, AI implementations, and technical solutions.';
+const DESCRIPTION = 'Explore software projects by Coleman Lai, including web apps, AI experiments, and a personal developer portfolio built with React and TypeScript.';
 
 export function loader() {
     const lead = allProjects
@@ -19,7 +19,7 @@ export function loader() {
 export const shouldRevalidate = keepDataOnQueryChange;
 
 export const meta: Route.MetaFunction = ({ loaderData }) => seoMeta({
-    title: 'Software Portfolio | Coleman Lai',
+    title: 'Developer Portfolio & Software Projects | Coleman Lai',
     description: DESCRIPTION,
     keywords: ['software portfolio', 'full-stack development', 'web applications', 'React', 'TypeScript', 'Node.js'],
     pathname: '/portfolio',
@@ -32,8 +32,8 @@ export const meta: Route.MetaFunction = ({ loaderData }) => seoMeta({
     structuredData: loaderData ? [{
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',
-        name: 'Software Portfolio | Coleman Lai',
-        description: 'Browse software development projects by Coleman Lai, including web applications, AI implementations, and technical solutions.',
+        name: 'Developer Portfolio & Software Projects | Coleman Lai',
+        description: DESCRIPTION,
         url: `${BASE_URL}/portfolio`,
         isPartOf: { '@type': 'WebSite', name: 'Coleman Lai', url: BASE_URL },
         mainEntity: {
