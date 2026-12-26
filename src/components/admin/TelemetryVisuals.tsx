@@ -48,7 +48,7 @@ export function DailyActivityChart({ days, metric }: { days: DayMetrics[]; metri
     const plotHeight = plot.bottom - plot.top;
     const slotWidth = chartDays.length ? plotWidth / chartDays.length : plotWidth;
     const barWidth = Math.min(17, Math.max(3, slotWidth * 0.58));
-    const labelEvery = chartDays.length <= 10 ? 1 : chartDays.length <= 30 ? 5 : 7;
+    const labelEvery = chartDays.length <= 10 ? 1 : chartDays.length <= 30 ? 5 : chartDays.length <= 90 ? 15 : 30;
     const ticks = Array.from({ length: 5 }, (_, index) => index * step);
 
     return (
