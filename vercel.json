@@ -5,7 +5,7 @@
   "outputDirectory": "build/client",
   "crons": [
     {
-      "path": "/api/telemetry-sync",
+      "path": "/api/telemetry?sync=1",
       "schedule": "15 8 * * *"
     }
   ],

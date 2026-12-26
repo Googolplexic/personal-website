@@ -1,3 +1,4 @@
+import { get, put } from '@vercel/blob';
 import { Redis } from '@upstash/redis';
 import { isSameOrigin, requireAdmin } from './auth-utils.js';
 
@@ -5,6 +6,39 @@ const redis = Redis.fromEnv();
 const PATH_RE = /^\/(?:|portfolio(?:\/[a-z0-9-]+)?|origami(?:\/[a-z0-9-]+)?)$/;
 const COUNTS_PREFIX = 'site-telemetry:counts:';
 const RETENTION_SECONDS = 45 * 24 * 60 * 60;
+const LAST_SYNC_KEY = 'site-telemetry:last-synced-day';
+
+function addDays(dateString, amount) {
+    const date = new Date(`${dateString}T00:00:00.000Z`);
+    date.setUTCDate(date.getUTCDate() + amount);
+    return date.toISOString().slice(0, 10);
+}
+
+async function snapshotDay(day) {
+    const counts = await redis.hgetall(`${COUNTS_PREFIX}${day}`);
+    await put(`site-telemetry/days/${day}.json`, JSON.stringify({ date: day, counts }), {
+        access: 'private',
+        contentType: 'application/json',
+        allowOverwrite: true,
+        ttlDays: 365,
+    });
+}
+
+async function syncDailySnapshots() {
+    const yesterday = addDays(new Date().toISOString().slice(0, 10), -1);
+    const lastSynced = await redis.get(LAST_SYNC_KEY);
+    let day = typeof lastSynced === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(lastSynced)
+        ? addDays(lastSynced, 1)
+        : yesterday;
+    let synced = 0;
+    while (day <= yesterday) {
+        await snapshotDay(day);
+        synced += 1;
+        await redis.set(LAST_SYNC_KEY, day);
+        day = addDays(day, 1);
+    }
+    return { syncedDays: synced, through: yesterday };
+}
 
 function normalizeSource(value) {
     if (typeof value !== 'string' || value.length > 253) return null;
@@ -145,6 +179,19 @@ async function readMetrics(periodDays) {
 
 export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
+
+    if (req.method === 'GET' && req.query?.sync === '1') {
+        const secret = process.env.CRON_SECRET;
+        if (!secret || req.headers.authorization !== `Bearer ${secret}`) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+        try {
+            return res.status(200).json(await syncDailySnapshots());
+        } catch (error) {
+            console.error('Daily telemetry snapshot failed:', error instanceof Error ? error.name : 'unknown error');
+            return res.status(503).json({ error: 'Daily telemetry snapshot failed' });
+        }
+    }
 
     if (req.method === 'POST') {
         if (!req.headers.origin || !isSameOrigin(req)) {
