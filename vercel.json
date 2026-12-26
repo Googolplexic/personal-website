@@ -3,6 +3,12 @@
   "framework": null,
   "buildCommand": "pnpm run build",
   "outputDirectory": "build/client",
+  "crons": [
+    {
+      "path": "/api/telemetry-sync",
+      "schedule": "15 8 * * *"
+    }
+  ],
   "functions": {
     "api/upload-image.js": {
       "maxDuration": 60

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { trackTelemetry } from '../../utils/telemetry';
 
 interface ShareButtonProps {
     url: string;
@@ -17,9 +18,11 @@ export function ShareButton({ url, title, description, className = '' }: ShareBu
             if (navigator.share) {
                 const shareText = [title, description].filter(Boolean).join('\n\n');
                 await navigator.share({ url, title, text: shareText || undefined });
+                trackTelemetry({ type: 'share', path: new URL(url, window.location.origin).pathname, method: 'native' });
             } else {
                 // Just the URL — most paste targets (Slack, Discord, email) unfurl and show OG preview
                 await navigator.clipboard.writeText(url);
+                trackTelemetry({ type: 'share', path: new URL(url, window.location.origin).pathname, method: 'copy' });
                 setState('copied');
                 setTimeout(() => setState('idle'), 2000);
             }

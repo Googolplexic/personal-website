@@ -2,17 +2,19 @@ import { useState } from 'react';
 import { ProjectForm } from './ProjectForm';
 import { OrigamiForm } from './OrigamiForm';
 import { ContentList } from './ContentList';
+import { TelemetryPanel } from './TelemetryPanel';
 
 interface AdminDashboardProps {
     onLogout: () => void;
 }
 
-type ActiveTab = 'new-project' | 'new-origami' | 'manage';
+type ActiveTab = 'manage' | 'new-project' | 'new-origami' | 'telemetry';
 
 const TABS: { id: ActiveTab; label: string }[] = [
     { id: 'manage', label: 'Library' },
     { id: 'new-project', label: 'New project' },
     { id: 'new-origami', label: 'New origami' },
+    { id: 'telemetry', label: 'Telemetry' },
 ];
 
 export function AdminDashboard({ onLogout }: AdminDashboardProps) {
@@ -55,6 +57,7 @@ export function AdminDashboard({ onLogout }: AdminDashboardProps) {
                 {activeTab === 'new-project' && <ProjectForm />}
                 {activeTab === 'new-origami' && <OrigamiForm />}
                 {activeTab === 'manage' && <ContentList />}
+                {activeTab === 'telemetry' && <TelemetryPanel />}
             </div>
         </div>
     );

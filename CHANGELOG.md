@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 for `package.json`. Site footer versioning follows git tags `vMAJOR.MINOR` plus
 commit offset (see `vite.config.ts`).
 
+## [3.2.0] - 2026-12-01
+
+### Added
+
+- Privacy-conscious, admin-only telemetry dashboard with daily page views, share and gallery activity, on-site search aggregates, and page source breakdowns.
+- Daily aggregate snapshots to private Blob storage, backed by Redis counters with 45-day retention.
+- Browser-level telemetry opt-out and filtering for admin visits.
+
 ## [3.1.0] - 2026-10-28
 
 ### Added
@@ -91,6 +99,7 @@ commit offset (see `vite.config.ts`).
 - Static RSS 2.0 feeds generated at build time: `/rss.xml`, `/rss-portfolio.xml`, `/rss-origami.xml` (`scripts/generate-rss.js`).
 - Feed discovery via `<link rel="alternate" type="application/rss+xml">` in `index.html` and notes in `public/robots.txt`.
 
+[3.2.0]: https://github.com/Googolplexic/personal-website/compare/v3.1...v3.2
 [3.1.0]: https://github.com/Googolplexic/personal-website/compare/v3.0...v3.1
 [3.0.0]: https://github.com/Googolplexic/personal-website/compare/v2.6...v3.0
 [2.6.0]: https://github.com/Googolplexic/personal-website/compare/v2.5...v2.6

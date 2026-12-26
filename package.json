@@ -1,7 +1,7 @@
 {
   "name": "personal-website",
   "private": true,
-  "version": "3.1.0",
+  "version": "3.2.0",
   "packageManager": "pnpm@10.17.1",
   "type": "module",
   "homepage": "https://www.colemanlai.com",
@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@octokit/rest": "^20.0.2",
+    "@upstash/redis": "^1.41.1",
     "@vercel/analytics": "^1.4.1",
     "@vercel/blob": "^3.0.1",
     "@vercel/speed-insights": "^1.1.0",

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../../utils/styles';
 import { Kbd } from './Kbd';
+import { trackTelemetry } from '../../utils/telemetry';
 
 const CONTROL_CLASS = 'absolute z-10 w-11 h-11 p-0 flex items-center justify-center cursor-pointer border border-solid border-line-strong bg-canvas/70 text-ink transition-colors duration-300 hover:border-gold hover:text-gold';
 
@@ -75,6 +76,10 @@ export function Lightbox({ images, initialIndex, alt = 'Image', onClose }: Light
 
     const currentImage = images[currentIndex];
     const hasMultiple = images.length > 1;
+
+    useEffect(() => {
+        trackTelemetry({ type: 'gallery_view', path: window.location.pathname });
+    }, [currentIndex]);
 
     // Start fetching the neighbours so the arrows don't wait on the network
     useEffect(() => {

@@ -1,4 +1,6 @@
 import { useState, useEffect, type ComponentType } from 'react';
+import { useLocation } from 'react-router';
+import { isTelemetryDisabled } from '../../utils/telemetry';
 
 /**
  * Loads and mounts Vercel Analytics and Speed Insights only after the main thread
@@ -7,6 +9,7 @@ import { useState, useEffect, type ComponentType } from 'react';
  */
 export function DeferredAnalytics() {
   const [Widgets, setWidgets] = useState<ComponentType | null>(null);
+  const isAdmin = useLocation().pathname === '/admin';
 
   useEffect(() => {
     let cancelled = false;
@@ -22,8 +25,15 @@ export function DeferredAnalytics() {
         setWidgets(() => function VercelWidgets() {
           return (
             <>
-              <analytics.Analytics />
-              <speedInsights.SpeedInsights />
+              <analytics.Analytics beforeSend={(event) => {
+                if (isTelemetryDisabled()) return null;
+                try {
+                  return new URL(event.url).pathname === '/admin' ? null : event;
+                } catch {
+                  return null;
+                }
+              }} />
+              {!isAdmin && !isTelemetryDisabled() && <speedInsights.SpeedInsights />}
             </>
           );
         });
@@ -44,7 +54,7 @@ export function DeferredAnalytics() {
       if (idleId !== undefined) window.cancelIdleCallback(idleId);
       clearTimeout(timer);
     };
-  }, []);
+  }, [isAdmin]);
 
   if (!Widgets) return null;
   return <Widgets />;
