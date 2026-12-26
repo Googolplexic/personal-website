@@ -75,7 +75,8 @@ export function DailyActivityChart({ days, metric }: { days: DayMetrics[]; metri
                     const height = value === 0 ? 0 : Math.max(1.5, (value / scaleMax) * plotHeight);
                     const x = plot.left + (index * slotWidth) + ((slotWidth - barWidth) / 2);
                     const y = plot.bottom - height;
-                    const showLabel = index === 0 || index % labelEvery === 0 || index === chartDays.length - 1;
+                    const lastIndex = chartDays.length - 1;
+                    const showLabel = index === 0 || (index % labelEvery === 0 && lastIndex - index >= Math.ceil(labelEvery / 2)) || index === lastIndex;
                     return (
                         <g key={day.date}>
                             <rect
