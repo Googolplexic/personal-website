@@ -47,9 +47,15 @@ export function DailyActivityChart({ days, metric }: { days: DayMetrics[]; metri
     const plotWidth = plot.right - plot.left;
     const plotHeight = plot.bottom - plot.top;
     const slotWidth = chartDays.length ? plotWidth / chartDays.length : plotWidth;
-    const barWidth = Math.min(17, Math.max(3, slotWidth * 0.58));
     const labelEvery = chartDays.length <= 10 ? 1 : chartDays.length <= 30 ? 5 : chartDays.length <= 90 ? 15 : 30;
     const ticks = Array.from({ length: 5 }, (_, index) => index * step);
+    const chartPoints = chartDays.map((day, index) => ({
+        day,
+        index,
+        x: plot.left + ((index + 0.5) * slotWidth),
+        y: plot.bottom - ((day[metric] / scaleMax) * plotHeight),
+    }));
+    const linePath = chartPoints.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
 
     return (
         <div className="telemetry-chart-wrap">
@@ -70,26 +76,29 @@ export function DailyActivityChart({ days, metric }: { days: DayMetrics[]; metri
                     );
                 })}
                 <line x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} className="telemetry-chart-baseline" />
-                {chartDays.map((day, index) => {
+                {maxValue > 0 && chartPoints.length > 1 && <path d={linePath} className="telemetry-chart-line" />}
+                {chartPoints.map(({ day, index, x, y }) => {
                     const value = day[metric];
-                    const height = value === 0 ? 0 : Math.max(1.5, (value / scaleMax) * plotHeight);
-                    const x = plot.left + (index * slotWidth) + ((slotWidth - barWidth) / 2);
-                    const y = plot.bottom - height;
                     const lastIndex = chartDays.length - 1;
                     const showLabel = index === 0 || (index % labelEvery === 0 && lastIndex - index >= Math.ceil(labelEvery / 2)) || index === lastIndex;
                     return (
                         <g key={day.date}>
                             <rect
-                                x={x}
-                                y={y}
-                                width={barWidth}
-                                height={height}
-                                className={value > 0 ? 'telemetry-chart-bar' : 'telemetry-chart-zero'}
+                                x={plot.left + (index * slotWidth)}
+                                y={plot.top}
+                                width={Math.max(slotWidth, 1)}
+                                height={plotHeight}
+                                className="telemetry-chart-hit-area"
                             >
                                 <title>{day.date}: {value} {metricLabels[metric]}</title>
                             </rect>
+                            {value > 0 && (
+                                <circle cx={x} cy={y} r={chartDays.length > 90 ? 2.5 : 3.5} className="telemetry-chart-point">
+                                    <title>{day.date}: {value} {metricLabels[metric]}</title>
+                                </circle>
+                            )}
                             {showLabel && (
-                                <text x={plot.left + ((index + 0.5) * slotWidth)} y="228" textAnchor="middle" className="telemetry-chart-x-label">
+                                <text x={x} y="228" textAnchor="middle" className="telemetry-chart-x-label">
                                     {day.date.slice(5).replace('-', '/')}
                                 </text>
                             )}

@@ -262,17 +262,24 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .telemetry-chart-bar {
+  .telemetry-chart-line {
+    fill: none;
+    stroke: var(--color-gold);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .telemetry-chart-point {
     fill: var(--color-gold);
-    opacity: 0.9;
+    stroke: var(--color-paper);
+    stroke-width: 1;
+    pointer-events: none;
   }
 
-  .telemetry-chart-bar:hover {
-    opacity: 1;
-  }
-
-  .telemetry-chart-zero {
+  .telemetry-chart-hit-area {
     fill: transparent;
+    pointer-events: all;
   }
 
   .telemetry-chart-no-data {

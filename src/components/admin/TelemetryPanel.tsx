@@ -132,7 +132,7 @@ export function TelemetryPanel() {
                             className="telemetry-range-button"
                             onClick={() => changeRange('all')}
                         >
-                            All time
+                            1 year
                         </button>
                     </div>
                     <button type="button" className="admin-link telemetry-refresh" onClick={refresh} disabled={loading}>
@@ -163,7 +163,7 @@ export function TelemetryPanel() {
                             onChange={(event) => { setPreset('custom'); setTo(event.target.value); setError(''); setLoading(true); }}
                         />
                     </label>
-                    <span className="telemetry-range-hint">UTC · up to 365 days</span>
+                    <span className="telemetry-range-hint">UTC · up to 1 year</span>
                 </div>
                 <label className="telemetry-filter-search">
                     <span>Filter details</span>
