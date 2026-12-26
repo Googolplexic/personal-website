@@ -76,6 +76,9 @@ export function Footer() {
                     >
                         © {new Date().getFullYear()} Coleman Lai
                     </a>
+                    <RouterLink to="/privacy" viewTransition className={`${FOOTER_META_LINK} inline-flex items-center min-h-8`}>
+                        Privacy
+                    </RouterLink>
                     <BuildMeta />
                 </div>
             </div>
