@@ -58,16 +58,26 @@ export function CommandMenu({ open, onClose, onExited }: { open: boolean; onClos
     const closingRef = useRef(false);
     const finishedRef = useRef(false);
     const afterCloseRef = useRef<(() => void) | null>(null);
+    const queryRevisionRef = useRef(0);
+    const trackedSearchRevisionRef = useRef(-1);
     // False only when this instance mounts after the menu was already asked to close
     const [entered] = useState(open);
     const id = useId();
 
+    const trackSearch = useCallback((rawTerm: string, revision: number) => {
+        const term = rawTerm.trim().replace(/\s+/g, ' ');
+        if (!term || trackedSearchRevisionRef.current === revision) return;
+        trackedSearchRevisionRef.current = revision;
+        trackTelemetry({ type: 'site_search', path: location.pathname, term, surface: 'navbar' });
+    }, [location.pathname]);
+
     const requestClose = useCallback((after?: () => void) => {
         if (closingRef.current) return;
+        trackSearch(query, queryRevisionRef.current);
         closingRef.current = true;
         afterCloseRef.current = after ?? null;
         onClose();
-    }, [onClose]);
+    }, [onClose, query, trackSearch]);
 
     // Play the close, then drop the dialog. A menu that mounts already closed never paints.
     useEffect(() => {
@@ -105,15 +115,16 @@ export function CommandMenu({ open, onClose, onExited }: { open: boolean; onClos
         return () => { current = false; };
     }, []);
 
-    // Count a settled navbar search, whether it leads to a result or not.
+    // Count a short pause, and flush the current term if the menu closes first.
     useEffect(() => {
         const term = query.trim();
-        if (!open || term.length < 2) return;
+        if (!open || !term) return;
+        const revision = queryRevisionRef.current;
         const timer = window.setTimeout(() => {
-            trackTelemetry({ type: 'site_search', path: location.pathname, term, surface: 'navbar' });
-        }, 2000);
+            trackSearch(term, revision);
+        }, 500);
         return () => window.clearTimeout(timer);
-    }, [location.pathname, open, query]);
+    }, [open, query, trackSearch]);
 
     // Focus goes to the input, and back to whatever had it when the menu closes.
     // Only if it was showing its focus ring then: a button last clicked with the
@@ -312,7 +323,7 @@ export function CommandMenu({ open, onClose, onExited }: { open: boolean; onClos
                         spellCheck={false}
                         enterKeyHint="go"
                         value={query}
-                        onChange={(e) => { setQuery(e.target.value); setActiveIndex(0); }}
+                        onChange={(e) => { queryRevisionRef.current += 1; setQuery(e.target.value); setActiveIndex(0); }}
                         className="flex-1 min-w-0 min-h-14 bg-transparent border-none text-ink font-body text-base outline-none placeholder:text-ink-faint"
                     />
                     <button

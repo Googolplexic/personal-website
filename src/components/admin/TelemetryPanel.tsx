@@ -28,7 +28,8 @@ interface Metrics {
     days: DayMetrics[];
 }
 
-type Preset = 7 | 30 | 45 | 'custom';
+type Preset = 7 | 30 | 90 | 'all' | 'custom';
+const MAX_HISTORY_DAYS = 365;
 
 const metricOptions: { value: ActivityMetric; label: string }[] = [
     { value: 'pageViews', label: 'Page views' },
@@ -70,7 +71,7 @@ export function TelemetryPanel() {
     const [refreshToken, setRefreshToken] = useState(0);
     const latestRequest = useRef(0);
     const today = utcToday();
-    const earliest = utcDaysAgo(44);
+    const earliest = utcDaysAgo(MAX_HISTORY_DAYS - 1);
     const validRange = from >= earliest && from <= to && to <= today;
 
     useEffect(() => {
@@ -90,7 +91,7 @@ export function TelemetryPanel() {
     const changeRange = (nextPreset: Exclude<Preset, 'custom'>) => {
         setPreset(nextPreset);
         setTo(today);
-        setFrom(utcDaysAgo(nextPreset - 1));
+        setFrom(utcDaysAgo((nextPreset === 'all' ? MAX_HISTORY_DAYS : nextPreset) - 1));
         setError('');
         setLoading(true);
     };
@@ -102,7 +103,7 @@ export function TelemetryPanel() {
     };
 
     const shownThroughToday = to === today;
-    const displayedError = validRange ? error : 'Choose an end date on or after the start date, within the most recent 45 UTC days.';
+    const displayedError = validRange ? error : 'Choose an end date on or after the start date, within the most recent 365 UTC days.';
 
     return (
         <section className="telemetry-dashboard" aria-labelledby="telemetry-heading">
@@ -114,17 +115,25 @@ export function TelemetryPanel() {
                 </div>
                 <div className="telemetry-actions">
                     <div className="telemetry-range" role="group" aria-label="Common telemetry date ranges">
-                        {[7, 30, 45].map((days) => (
+                        {[7, 30, 90].map((days) => (
                             <button
                                 key={days}
                                 type="button"
                                 aria-pressed={preset === days}
                                 className="telemetry-range-button"
-                                onClick={() => changeRange(days as 7 | 30 | 45)}
+                                onClick={() => changeRange(days as 7 | 30 | 90)}
                             >
                                 {days} days
                             </button>
                         ))}
+                        <button
+                            type="button"
+                            aria-pressed={preset === 'all'}
+                            className="telemetry-range-button"
+                            onClick={() => changeRange('all')}
+                        >
+                            All time
+                        </button>
                     </div>
                     <button type="button" className="admin-link telemetry-refresh" onClick={refresh} disabled={loading}>
                         {loading ? 'Refreshing' : 'Refresh'}
@@ -154,7 +163,7 @@ export function TelemetryPanel() {
                             onChange={(event) => { setPreset('custom'); setTo(event.target.value); setError(''); setLoading(true); }}
                         />
                     </label>
-                    <span className="telemetry-range-hint">UTC · up to 45 days</span>
+                    <span className="telemetry-range-hint">UTC · up to 365 days</span>
                 </div>
                 <label className="telemetry-filter-search">
                     <span>Filter details</span>
@@ -180,7 +189,7 @@ export function TelemetryPanel() {
                         <SummaryCard label="Page views" value={metrics.totals.pageViews} note="Public page opens" />
                         <SummaryCard label="Shares" value={metrics.totals.shares} note="Completed or copied links" />
                         <SummaryCard label="Gallery opens" value={metrics.totals.galleryViews} note="Images opened in lightbox" />
-                        <SummaryCard label="Site searches" value={metrics.totals.searches} note="Searches held for 2 seconds" />
+                        <SummaryCard label="Site searches" value={metrics.totals.searches} note="Searches submitted or paused briefly" />
                     </div>
 
                     <section className="telemetry-card telemetry-trend" aria-labelledby="telemetry-trend-heading">
@@ -202,7 +211,7 @@ export function TelemetryPanel() {
                     <div className="telemetry-breakdowns">
                         <MetricList title="Popular pages" entries={metrics.pages} empty="No page views in this period." query={breakdownQuery} />
                         <MetricList title="How pages were opened" entries={metrics.sources} empty="No source data in this period." query={breakdownQuery} />
-                        <MetricList title="On-site searches" entries={metrics.searchTerms} empty="Search terms appear here after 3 uses." note="Common terms only; obvious emails and URLs are filtered." query={breakdownQuery} />
+                        <MetricList title="On-site searches" entries={metrics.searchTerms} empty="No searches in this period." note="Terms appear after their first search; obvious emails and URLs are filtered." query={breakdownQuery} />
                         <MetricList title="Search locations" entries={metrics.searchSurfaces} empty="No searches in this period." query={breakdownQuery} />
                         <MetricList title="Shared pages" entries={metrics.shares} empty="No shares in this period." query={breakdownQuery} />
                         <MetricList title="Gallery activity" entries={metrics.galleryViews} empty="No gallery opens in this period." query={breakdownQuery} />
@@ -234,7 +243,7 @@ export function TelemetryPanel() {
                             </table>
                         </div>
                     </section>
-                    <p className="telemetry-privacy-note">Daily aggregates only. No visitor IDs or IP addresses are stored. Opening the admin page disables telemetry in this browser, including your later public page visits. Add <code>?telemetry=on</code> to a URL to opt back in on this browser.</p>
+                    <p className="telemetry-privacy-note">Daily aggregates only. No visitor IDs or IP addresses are stored. Historical daily snapshots are available for up to 365 days. Opening the admin page disables telemetry in this browser, including your later public page visits. Add <code>?telemetry=on</code> to a URL to opt back in on this browser.</p>
                 </>
             ) : null}
         </section>

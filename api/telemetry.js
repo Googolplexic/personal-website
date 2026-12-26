@@ -1,4 +1,4 @@
-import { get, put } from '@vercel/blob';
+import { get, list, put } from '@vercel/blob';
 import { Redis } from '@upstash/redis';
 import { isSameOrigin, requireAdmin } from './auth-utils.js';
 
@@ -6,7 +6,10 @@ const redis = Redis.fromEnv();
 const PATH_RE = /^\/(?:|portfolio(?:\/[a-z0-9-]+)?|origami(?:\/[a-z0-9-]+)?)$/;
 const COUNTS_PREFIX = 'site-telemetry:counts:';
 const RETENTION_SECONDS = 45 * 24 * 60 * 60;
+const MAX_HISTORY_DAYS = 365;
+const REDIS_HISTORY_DAYS = 45;
 const LAST_SYNC_KEY = 'site-telemetry:last-synced-day';
+const SNAPSHOT_PREFIX = 'site-telemetry/days/';
 
 function addDays(dateString, amount) {
     const date = new Date(`${dateString}T00:00:00.000Z`);
@@ -16,7 +19,7 @@ function addDays(dateString, amount) {
 
 async function snapshotDay(day) {
     const counts = await redis.hgetall(`${COUNTS_PREFIX}${day}`);
-    await put(`site-telemetry/days/${day}.json`, JSON.stringify({ date: day, counts }), {
+    await put(`${SNAPSHOT_PREFIX}${day}.json`, JSON.stringify({ date: day, counts }), {
         access: 'private',
         contentType: 'application/json',
         allowOverwrite: true,
@@ -57,7 +60,7 @@ function normalizeSource(value) {
 function normalizeSearchTerm(value) {
     if (typeof value !== 'string') return null;
     const term = value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
-    if (term.length < 2 || term.length > 64 || /@|https?:|www\.|(?:\d[\s-]*){7,}/i.test(term)) return null;
+    if (term.length < 1 || term.length > 64 || /@|https?:|www\.|(?:\d[\s-]*){7,}/i.test(term)) return null;
     if (!/^[\p{L}\p{N}][\p{L}\p{N}\s'’#+.-]*$/u.test(term)) return null;
     return term;
 }
@@ -111,6 +114,64 @@ function topEntries(map, minimumCount = 1) {
         .slice(0, 20);
 }
 
+function datesBetween(startDay, endDay) {
+    const dates = [];
+    for (let date = new Date(`${startDay}T00:00:00.000Z`); date <= new Date(`${endDay}T00:00:00.000Z`); date.setUTCDate(date.getUTCDate() + 1)) {
+        dates.push(date.toISOString().slice(0, 10));
+    }
+    return dates;
+}
+
+async function listSnapshots() {
+    const blobs = [];
+    let cursor;
+    do {
+        const page = await list({ prefix: SNAPSHOT_PREFIX, limit: 1000, ...(cursor ? { cursor } : {}) });
+        blobs.push(...page.blobs);
+        cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    return blobs;
+}
+
+async function readSnapshot(pathname) {
+    const result = await get(pathname, { access: 'private', useCache: false });
+    if (!result || result.statusCode !== 200 || !result.stream) return {};
+    const snapshot = JSON.parse(await new Response(result.stream).text());
+    return snapshot?.counts && typeof snapshot.counts === 'object' && !Array.isArray(snapshot.counts)
+        ? snapshot.counts
+        : {};
+}
+
+async function readDailyCounts(dates) {
+    const today = new Date().toISOString().slice(0, 10);
+    const earliestRedisDay = addDays(today, -(REDIS_HISTORY_DAYS - 1));
+    const recentDates = dates.filter((day) => day >= earliestRedisDay);
+    const historicalDates = new Set(dates.filter((day) => day < earliestRedisDay));
+    const countsByDay = new Map();
+
+    const recentCounts = await Promise.all(recentDates.map((day) => redis.hgetall(`${COUNTS_PREFIX}${day}`)));
+    recentDates.forEach((day, index) => countsByDay.set(day, recentCounts[index] || {}));
+
+    if (historicalDates.size) {
+        const snapshots = await listSnapshots();
+        const snapshotsByDay = new Map();
+        for (const blob of snapshots) {
+            const match = blob.pathname.match(/^site-telemetry\/days\/(\d{4}-\d{2}-\d{2})\.json$/);
+            if (match && historicalDates.has(match[1])) snapshotsByDay.set(match[1], blob.pathname);
+        }
+
+        const historicalSnapshots = [...snapshotsByDay.entries()];
+        const batchSize = 32;
+        for (let index = 0; index < historicalSnapshots.length; index += batchSize) {
+            const batch = historicalSnapshots.slice(index, index + batchSize);
+            const counts = await Promise.all(batch.map(([, pathname]) => readSnapshot(pathname)));
+            batch.forEach(([day], batchIndex) => countsByDay.set(day, counts[batchIndex]));
+        }
+    }
+
+    return dates.map((day) => countsByDay.get(day) || {});
+}
+
 async function readMetrics(startDay, endDay) {
     const totals = { pageViews: 0, shares: 0, galleryViews: 0, searches: 0 };
     const pages = {};
@@ -122,11 +183,8 @@ async function readMetrics(startDay, endDay) {
     const days = [];
     const asOf = endDay;
 
-    const dates = [];
-    for (let date = new Date(`${startDay}T00:00:00.000Z`); date <= new Date(`${endDay}T00:00:00.000Z`); date.setUTCDate(date.getUTCDate() + 1)) {
-        dates.push(date.toISOString().slice(0, 10));
-    }
-    const dailyCounts = await Promise.all(dates.map((day) => redis.hgetall(`${COUNTS_PREFIX}${day}`)));
+    const dates = datesBetween(startDay, endDay);
+    const dailyCounts = await readDailyCounts(dates);
     for (const [index, counts] of dailyCounts.entries()) {
         const day = dates[index];
         if (!counts || Object.keys(counts).length === 0) {
@@ -176,7 +234,7 @@ async function readMetrics(startDay, endDay) {
         sources: topEntries(sources),
         shares: topEntries(shares),
         galleryViews: topEntries(galleryViews),
-        searchTerms: topEntries(searchTerms, 3),
+        searchTerms: topEntries(searchTerms),
         searchSurfaces: topEntries(searchSurfaces),
         days,
     };
@@ -226,17 +284,17 @@ export default async function handler(req, res) {
         let endDay = req.query?.to;
         if (startDay === undefined && endDay === undefined && req.query?.days !== undefined) {
             const legacyDays = Number(req.query.days);
-            if (![7, 30, 45].includes(legacyDays)) return res.status(400).json({ error: 'days must be 7, 30, or 45' });
+            if (![7, 30, 90, MAX_HISTORY_DAYS].includes(legacyDays)) return res.status(400).json({ error: 'days must be 7, 30, 90, or 365' });
             startDay = addDays(today, -(legacyDays - 1));
             endDay = today;
         }
         if (!isUtcDay(startDay) || !isUtcDay(endDay) || startDay > endDay) {
             return res.status(400).json({ error: 'from and to must be valid UTC dates in ascending order' });
         }
-        const earliestDay = addDays(today, -44);
+        const earliestDay = addDays(today, -(MAX_HISTORY_DAYS - 1));
         const periodDays = Math.round((Date.parse(`${endDay}T00:00:00.000Z`) - Date.parse(`${startDay}T00:00:00.000Z`)) / 86400000) + 1;
-        if (startDay < earliestDay || endDay > today || periodDays > 45) {
-            return res.status(400).json({ error: 'date range must be within the most recent 45 UTC days' });
+        if (startDay < earliestDay || endDay > today || periodDays > MAX_HISTORY_DAYS) {
+            return res.status(400).json({ error: 'date range must be within the most recent 365 UTC days' });
         }
         try {
             return res.status(200).json(await readMetrics(startDay, endDay));

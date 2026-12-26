@@ -10,10 +10,10 @@ export function useGalleryFilters() {
 
     useEffect(() => {
         const term = filters.search.trim();
-        if (term.length < 2) return;
+        if (!term) return;
         const timer = window.setTimeout(() => {
             trackTelemetry({ type: 'site_search', path: window.location.pathname, term, surface: 'gallery' });
-        }, 2000);
+        }, 500);
         return () => window.clearTimeout(timer);
     }, [filters.search]);
 
