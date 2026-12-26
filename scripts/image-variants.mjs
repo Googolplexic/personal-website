@@ -3,6 +3,7 @@
  * scripts/optimize-images.mjs and the admin API.
  *
  * - web/<name>.webp       listing cards and the default src
+ * - web/768/<name>.webp   high-density cards and smaller screens
  * - web/1280/<name>.webp  carousels and high-density screens
  * - web/2560/<name>.webp  the lightbox
  *
@@ -10,6 +11,7 @@
  */
 export const WEB_VARIANTS = [
   { dir: '', width: 600, quality: 65 },
+  { dir: '768/', width: 768, quality: 70 },
   { dir: '1280/', width: 1280, quality: 75 },
   { dir: '2560/', width: 2560, quality: 80 },
 ];

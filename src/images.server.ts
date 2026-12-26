@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import type { ImageSet } from './types';
 import { PLACEHOLDER_WIDTH } from './utils/imagePlaceholder';
 
-// Every size written by scripts/optimize-images.mjs: web/<name>.webp, web/1280/<name>.webp, web/2560/<name>.webp
+// Every size written by scripts/optimize-images.mjs: web/<name>.webp, web/768/<name>.webp, web/1280/<name>.webp, web/2560/<name>.webp
 const files = import.meta.glob<string>('./assets/**/web/**/*.webp', { eager: true, import: 'default' });
 
 interface Variant {
