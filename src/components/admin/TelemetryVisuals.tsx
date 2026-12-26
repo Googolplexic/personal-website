@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 interface MetricEntry {
     label: string;
     count: number;
@@ -20,6 +22,18 @@ const metricLabels: Record<ActivityMetric, string> = {
     searches: 'site searches',
 };
 
+const metricSingularLabels: Record<ActivityMetric, string> = {
+    pageViews: 'page view',
+    shares: 'share',
+    galleryViews: 'gallery open',
+    searches: 'site search',
+};
+
+function formatMetricCount(value: number, metric: ActivityMetric) {
+    const label = value === 1 ? metricSingularLabels[metric] : metricLabels[metric];
+    return `${value.toLocaleString()} ${label}`;
+}
+
 function niceStep(value: number) {
     const magnitude = 10 ** Math.floor(Math.log10(value));
     const scaled = value / magnitude;
@@ -39,6 +53,7 @@ export function SummaryCard({ label, value, note }: { label: string; value: numb
 }
 
 export function DailyActivityChart({ days, metric }: { days: DayMetrics[]; metric: ActivityMetric }) {
+    const [activeIndex, setActiveIndex] = useState<number | null>(null);
     const chartDays = [...days].sort((a, b) => a.date.localeCompare(b.date));
     const maxValue = Math.max(0, ...chartDays.map((day) => day[metric]));
     const step = maxValue <= 4 ? 1 : niceStep(maxValue / 4);
@@ -56,56 +71,91 @@ export function DailyActivityChart({ days, metric }: { days: DayMetrics[]; metri
         y: plot.bottom - ((day[metric] / scaleMax) * plotHeight),
     }));
     const linePath = chartPoints.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
+    const activePoint = activeIndex !== null && activeIndex < chartPoints.length ? chartPoints[activeIndex] : null;
+    const tooltipWidth = 156;
+    const tooltipHeight = 40;
+    const tooltipX = activePoint
+        ? Math.max(plot.left, Math.min(plot.right - tooltipWidth, activePoint.x - tooltipWidth / 2))
+        : 0;
+    const tooltipY = activePoint
+        ? activePoint.y - tooltipHeight - 8 >= plot.top
+            ? activePoint.y - tooltipHeight - 8
+            : Math.min(plot.bottom - tooltipHeight, activePoint.y + 12)
+        : 0;
 
     return (
         <div className="telemetry-chart-wrap">
             <svg
                 className="telemetry-chart"
                 viewBox="0 0 960 246"
-                role="img"
-                aria-label={`Daily ${metricLabels[metric]} for ${chartDays.length} days. Peak ${maxValue}.`}
+                role="group"
+                tabIndex={chartDays.length ? 0 : undefined}
+                aria-label={`Daily ${metricLabels[metric]} for ${chartDays.length} days. Peak ${maxValue}. Focus the chart and use the left and right arrow keys to inspect each day${activePoint ? `. Selected ${activePoint.day.date}: ${formatMetricCount(activePoint.day[metric], metric)}` : ''}.`}
                 preserveAspectRatio="none"
+                onFocus={() => setActiveIndex((current) => current ?? 0)}
+                onBlur={() => setActiveIndex(null)}
+                onKeyDown={(event) => {
+                    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                    event.preventDefault();
+                    setActiveIndex((current) => {
+                        const next = (current ?? 0) + (event.key === 'ArrowRight' ? 1 : -1);
+                        return Math.max(0, Math.min(chartPoints.length - 1, next));
+                    });
+                }}
             >
-                {ticks.map((tick) => {
-                    const y = plot.bottom - (tick / scaleMax) * plotHeight;
-                    return (
-                        <g key={tick}>
-                            <line x1={plot.left} x2={plot.right} y1={y} y2={y} className="telemetry-chart-gridline" />
-                            <text x={plot.left - 9} y={y + 3} textAnchor="end" className="telemetry-chart-y-label">{tick}</text>
+                <g aria-hidden="true">
+                    {ticks.map((tick) => {
+                        const y = plot.bottom - (tick / scaleMax) * plotHeight;
+                        return (
+                            <g key={tick}>
+                                <line x1={plot.left} x2={plot.right} y1={y} y2={y} className="telemetry-chart-gridline" />
+                                <text x={plot.left - 9} y={y + 3} textAnchor="end" className="telemetry-chart-y-label">{tick}</text>
+                            </g>
+                        );
+                    })}
+                    <line x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} className="telemetry-chart-baseline" />
+                    {maxValue > 0 && chartPoints.length > 1 && <path d={linePath} className="telemetry-chart-line" />}
+                    {chartPoints.map(({ day, index, x, y }) => {
+                        const value = day[metric];
+                        const lastIndex = chartDays.length - 1;
+                        const showLabel = index === 0 || (index % labelEvery === 0 && lastIndex - index >= Math.ceil(labelEvery / 2)) || index === lastIndex;
+                        return (
+                            <g key={day.date}>
+                                <rect
+                                    x={plot.left + (index * slotWidth)}
+                                    y={plot.top}
+                                    width={Math.max(slotWidth, 1)}
+                                    height={plotHeight}
+                                    className="telemetry-chart-hit-area"
+                                    onPointerEnter={() => setActiveIndex(index)}
+                                    onPointerLeave={() => setActiveIndex(null)}
+                                >
+                                    <title>{day.date}: {formatMetricCount(value, metric)}</title>
+                                </rect>
+                                {value > 0 && (
+                                    <circle cx={x} cy={y} r={chartDays.length > 90 ? 2.5 : 3.5} className="telemetry-chart-point">
+                                        <title>{day.date}: {formatMetricCount(value, metric)}</title>
+                                    </circle>
+                                )}
+                                {showLabel && (
+                                    <text x={x} y="228" textAnchor="middle" className="telemetry-chart-x-label">
+                                        {day.date.slice(5).replace('-', '/')}
+                                    </text>
+                                )}
+                            </g>
+                        );
+                    })}
+                    {activePoint && (
+                        <g className="telemetry-chart-tooltip" aria-hidden="true" pointerEvents="none">
+                            <rect x={tooltipX} y={tooltipY} width={tooltipWidth} height={tooltipHeight} rx="3" />
+                            <text x={tooltipX + 10} y={tooltipY + 15} className="telemetry-chart-tooltip-date">{activePoint.day.date}</text>
+                            <text x={tooltipX + 10} y={tooltipY + 31} className="telemetry-chart-tooltip-value">
+                                {formatMetricCount(activePoint.day[metric], metric)}
+                            </text>
                         </g>
-                    );
-                })}
-                <line x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} className="telemetry-chart-baseline" />
-                {maxValue > 0 && chartPoints.length > 1 && <path d={linePath} className="telemetry-chart-line" />}
-                {chartPoints.map(({ day, index, x, y }) => {
-                    const value = day[metric];
-                    const lastIndex = chartDays.length - 1;
-                    const showLabel = index === 0 || (index % labelEvery === 0 && lastIndex - index >= Math.ceil(labelEvery / 2)) || index === lastIndex;
-                    return (
-                        <g key={day.date}>
-                            <rect
-                                x={plot.left + (index * slotWidth)}
-                                y={plot.top}
-                                width={Math.max(slotWidth, 1)}
-                                height={plotHeight}
-                                className="telemetry-chart-hit-area"
-                            >
-                                <title>{day.date}: {value} {metricLabels[metric]}</title>
-                            </rect>
-                            {value > 0 && (
-                                <circle cx={x} cy={y} r={chartDays.length > 90 ? 2.5 : 3.5} className="telemetry-chart-point">
-                                    <title>{day.date}: {value} {metricLabels[metric]}</title>
-                                </circle>
-                            )}
-                            {showLabel && (
-                                <text x={x} y="228" textAnchor="middle" className="telemetry-chart-x-label">
-                                    {day.date.slice(5).replace('-', '/')}
-                                </text>
-                            )}
-                        </g>
-                    );
-                })}
-                {maxValue === 0 && <text x={(plot.left + plot.right) / 2} y="110" textAnchor="middle" className="telemetry-chart-no-data">No {metricLabels[metric]} in this range</text>}
+                    )}
+                    {maxValue === 0 && <text x={(plot.left + plot.right) / 2} y="110" textAnchor="middle" className="telemetry-chart-no-data">No {metricLabels[metric]} in this range</text>}
+                </g>
             </svg>
         </div>
     );

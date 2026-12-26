@@ -245,6 +245,12 @@
     font-family: var(--font-body);
   }
 
+  .telemetry-chart:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 4px;
+    border-radius: 0.2rem;
+  }
+
   .telemetry-chart-gridline {
     stroke: var(--color-line);
     stroke-width: 1;
@@ -280,6 +286,25 @@
   .telemetry-chart-hit-area {
     fill: transparent;
     pointer-events: all;
+  }
+
+  .telemetry-chart-tooltip rect {
+    fill: var(--color-paper);
+    stroke: var(--color-line-strong);
+    stroke-width: 1;
+  }
+
+  .telemetry-chart-tooltip-date {
+    fill: var(--color-ink-faint);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .telemetry-chart-tooltip-value {
+    fill: var(--color-ink);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
 
   .telemetry-chart-no-data {
